@@ -1,16 +1,25 @@
-import { test, expect, Page } from '@playwright/test';
 
-const INVENTORY_URL =
-    "https://www.saucedemo.com/inventory.html";
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
+// Dados da aplicação e credenciais.
+const URL = "https://www.saucedemo.com/";
+const INVENTORY_URL = URL + "inventory.html";
+
+const USUARIO = "standard_user";
+const SENHA = "secret_sauce";
+
+// Função reutilizável para realizar login.
 async function fazerLogin(
     page: Page,
-    username: string,
-    password: string
+    username: string = USUARIO,
+    password: string = SENHA
 ) {
-    await page.goto("https://www.saucedemo.com/");
+    await page.goto(URL);
+
     await page.getByPlaceholder("Username").fill(username);
     await page.getByPlaceholder("Password").fill(password);
+
     await page.getByRole("button", { name: "Login" }).click();
 }
 
@@ -21,17 +30,25 @@ test.describe("Login", () => {
 
     test("Login válido", async ({ page }) => {
 
-        await fazerLogin(page, "standard_user","secret_sauce");
+        await fazerLogin(page);
 
         await expect(page).toHaveURL(INVENTORY_URL);
+
+        await expect(page.getByText("Products")).toBeVisible();
+
     });
 
 
     test("Login inválido", async ({ page }) => {
 
-        await fazerLogin(page,"usuario_errado","senha_errada");
+        await fazerLogin(page, "usuario_errado", "senha_errada");
 
-        await expect(page.getByText("Epic sadface")).toBeVisible();
+        await expect(page.locator('[data-test="error"]'))
+            .toBeVisible();
+
+        await expect(page.locator('[data-test="error"]'))
+            .toContainText("Username and password do not match");
+
     });
 
 });
@@ -42,17 +59,19 @@ test.describe("Login", () => {
 test.describe("Menu Hamburger", () => {
 
     test.beforeEach(async ({ page }) => {
-
-        await fazerLogin(page, "standard_user", "secret_sauce");
-
+        await fazerLogin(page);
     });
 
 
-    test("Abrir menu", async ({ page }) => {
+    test("Abrir e fechar menu", async ({ page }) => {
 
-        await page.getByRole("button",{ name: "Open Menu" }).click();
+        await page.getByRole("button", { name: "Open Menu" }).click();
 
         await expect(page.getByText("All Items")).toBeVisible();
+
+        await page.getByRole("button", { name: "Close Menu" }).click();
+
+        await expect(page.getByText("All Items")).toBeHidden();
 
     });
 
@@ -64,15 +83,15 @@ test.describe("Menu Hamburger", () => {
 test.describe("Catálogo", () => {
 
     test.beforeEach(async ({ page }) => {
-
-        await fazerLogin( page, "standard_user", "secret_sauce");
-
+        await fazerLogin(page);
     });
 
 
-    test("Acessar catálogo", async ({ page }) => {
+    test("Exibir produtos disponíveis", async ({ page }) => {
 
         await expect(page).toHaveURL(INVENTORY_URL);
+
+        await expect(page.locator(".inventory_item")).toHaveCount(6);
 
     });
 
@@ -84,9 +103,7 @@ test.describe("Catálogo", () => {
 test.describe("Filtro", () => {
 
     test.beforeEach(async ({ page }) => {
-
-        await fazerLogin(page, "standard_user", "secret_sauce");
-
+        await fazerLogin(page);
     });
 
 
@@ -94,7 +111,12 @@ test.describe("Filtro", () => {
 
         await page.locator(".product_sort_container").selectOption("za");
 
-        await expect(page.locator(".product_sort_container")).toHaveValue("za");
+        const produtos = await page.locator(".inventory_item_name")
+            .allTextContents();
+
+        expect(produtos).toEqual(
+            [...produtos].sort((a, b) => b.localeCompare(a))
+        );
 
     });
 
@@ -106,22 +128,21 @@ test.describe("Filtro", () => {
 test.describe("Carrinho", () => {
 
     test.beforeEach(async ({ page }) => {
-
-        await fazerLogin(page,"standard_user","secret_sauce");
-
+        await fazerLogin(page);
     });
 
 
-     test("Adicionar produto ao carrinho", async ({ page }) => {
+    test("Adicionar produto ao carrinho", async ({ page }) => {
 
-        await page.getByRole("button", { name: /Add to cart/ }).first().click();
+        await page.getByRole("button", { name: "Add to cart" }).first().click();
 
-        
-        await expect(page.getByRole("button", { name: "Remove" }).first()).toBeVisible();
-
-       
         await expect(page.locator(".shopping_cart_badge")).toHaveText("1");
-    
+
+        await page.locator(".shopping_cart_link").click();
+
+        await expect(page).toHaveURL(/cart.html/);
+
+        await expect(page.getByText("Sauce Labs Backpack")).toBeVisible();
 
     });
 
