@@ -16,16 +16,14 @@ export class LoginPage {
         this.campoUsuario = page.getByPlaceholder('Username');
         this.campoSenha = page.getByPlaceholder('Password');
         this.botaoEntrar = page.getByRole('button', { name: 'Login' });
-        this.mensagemErro = page.getByTestId('error');
+        this.mensagemErro = page.locator('[data-test="error"]');
 
     }
 
-    
     async abrir() {
         await this.page.goto('https://www.saucedemo.com/');
     }
 
-    
     async login(usuario: string, senha: string) {
 
         await this.campoUsuario.fill(usuario);
@@ -34,7 +32,6 @@ export class LoginPage {
 
     }
 
-    
     async obterMensagemErro() {
         return await this.mensagemErro.textContent();
     }
